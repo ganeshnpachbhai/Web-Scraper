@@ -1,0 +1,92 @@
+{% extends 'base.html' %}
+{% block title %}Analytics{% endblock %}
+
+{% block content %}
+<div class="mb-4 fade-in">
+    <h1 class="h3 mb-1 text-light">Platform Analytics</h1>
+    <p class="text-muted mb-0">Visual breakdown of your data extraction performance.</p>
+</div>
+
+<div class="row g-4 mb-4 fade-in" style="animation-delay: 0.1s;">
+    <div class="col-lg-8">
+        <div class="glass-card p-4 h-100">
+            <h5 class="mb-4 text-light">Crawling Activity (Last 7 Days)</h5>
+            <div style="height: 350px;"><canvas id="activityChart"></canvas></div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="glass-card p-4 h-100">
+            <h5 class="mb-4 text-light">Element Averages</h5>
+            <div class="mt-4">
+                <div class="mb-4">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="text-light">Links per Page</span>
+                        <span class="text-primary fw-bold" id="avg-links">0</span>
+                    </div>
+                    <div class="progress" style="height: 6px;"><div class="progress-bar bg-primary" id="bar-links" style="width: 0%"></div></div>
+                </div>
+                <div class="mb-4">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="text-light">Images per Page</span>
+                        <span class="text-secondary fw-bold" id="avg-images">0</span>
+                    </div>
+                    <div class="progress" style="height: 6px;"><div class="progress-bar bg-secondary" id="bar-images" style="width: 0%"></div></div>
+                </div>
+                <div class="mb-4">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="text-light">Headings per Page</span>
+                        <span class="text-success fw-bold" id="avg-headings">0</span>
+                    </div>
+                    <div class="progress" style="height: 6px;"><div class="progress-bar bg-success" id="bar-headings" style="width: 0%"></div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', async () => {
+        try {
+            const res = await fetch('/api/analytics/');
+            const data = await res.json();
+            
+            document.getElementById('avg-links').textContent = Math.round(data.avg_links || 0);
+            document.getElementById('bar-links').style.width = Math.min(100, (data.avg_links/200)*100) + '%';
+            
+            document.getElementById('avg-images').textContent = Math.round(data.avg_images || 0);
+            document.getElementById('bar-images').style.width = Math.min(100, (data.avg_images/100)*100) + '%';
+            
+            document.getElementById('avg-headings').textContent = Math.round(data.avg_headings || 0);
+            document.getElementById('bar-headings').style.width = Math.min(100, (data.avg_headings/50)*100) + '%';
+            
+            // Activity Chart
+            const ctx = document.getElementById('activityChart').getContext('2d');
+            const labels = data.daily_activity.map(d => d.date);
+            const counts = data.daily_activity.map(d => d.count);
+            
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels.length ? labels : ['No Data'],
+                    datasets: [{
+                        label: 'Audits',
+                        data: counts.length ? counts : [0],
+                        backgroundColor: '#3B82F6',
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: '#1F2937' }, ticks: { color: '#94A3B8', stepSize: 1 } },
+                        x: { grid: { display: false }, ticks: { color: '#94A3B8' } }
+                    }
+                }
+            });
+        } catch(e) {}
+    });
+</script>
+{% endblock %}

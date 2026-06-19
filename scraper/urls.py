@@ -4,7 +4,14 @@ from . import views
 app_name = 'scraper'
 
 urlpatterns = [
-    path('', views.index, name='index'),
+    path('', views.dashboard, name='dashboard'),
+    path('audit/', views.audit, name='audit'),
+    path('history/', views.history, name='history'),
+    path('analytics/', views.analytics_page, name='analytics_page'),
+    path('export/', views.export_page, name='export_page'),
+    path('report/<int:pk>/', views.report_detail_page, name='report_detail'),
+    
+    # Existing API endpoints
     path('api/scrape/', views.scrape_url, name='api-scrape'),
     path('api/records/', views.list_records, name='api-records'),
     path('api/records/<int:pk>/', views.record_detail, name='api-record-detail'),

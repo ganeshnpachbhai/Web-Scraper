@@ -1,0 +1,38 @@
+{% load static %}
+<aside class="sidebar">
+    <div class="sidebar-header">
+        <div class="logo">
+            <i class="bi bi-hexagon-fill text-primary"></i>
+            <span>AetherScrape</span>
+        </div>
+    </div>
+    <div class="sidebar-menu">
+        <ul class="nav flex-column">
+            <li class="nav-item">
+                <a href="{% url 'scraper:dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+                    <i class="bi bi-grid-1x2"></i> Dashboard
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{% url 'scraper:audit' %}" class="nav-link {% if request.resolver_match.url_name == 'audit' %}active{% endif %}">
+                    <i class="bi bi-search"></i> New Audit
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{% url 'scraper:history' %}" class="nav-link {% if request.resolver_match.url_name == 'history' %}active{% endif %}">
+                    <i class="bi bi-clock-history"></i> History
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{% url 'scraper:analytics_page' %}" class="nav-link {% if request.resolver_match.url_name == 'analytics_page' %}active{% endif %}">
+                    <i class="bi bi-graph-up"></i> Analytics
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{% url 'scraper:export_page' %}" class="nav-link {% if request.resolver_match.url_name == 'export_page' %}active{% endif %}">
+                    <i class="bi bi-cloud-download"></i> Export
+                </a>
+            </li>
+        </ul>
+    </div>
+</aside>

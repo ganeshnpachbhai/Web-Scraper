@@ -1,386 +1,372 @@
-const qs = sel => document.querySelector(sel);
-const qsa = sel => document.querySelectorAll(sel);
 
-const urlInput = qs('#url-input');
-const scrapeBtn = qs('#scrape-btn');
-const loader = qs('.loader');
-const btnText = qs('.btn-text');
-const dashboardCards = qs('#dashboard-cards');
-const recordsTbody = qs('#records-tbody');
-const totalBadge = qs('#total-badge');
-const latestResultSec = qs('#latest-result');
-const searchInput = qs('#search-input');
-const domainFilter = qs('#domain-filter');
-const themeToggle = qs('#theme-toggle');
-
-let domainsChart, activityChart, linksPieChart, seoTrendChart;
-
-// Dark Mode Logic
-const currentTheme = localStorage.getItem('theme') || 'light';
-if (currentTheme === 'dark') {
-    document.body.classList.add('dark-mode');
-    document.body.classList.remove('light-mode');
-    themeToggle.innerHTML = '<i class="fa-solid fa-sun"></i> Light Mode';
-}
-
-themeToggle.addEventListener('click', () => {
-    document.body.classList.toggle('dark-mode');
-    if (document.body.classList.contains('dark-mode')) {
-        localStorage.setItem('theme', 'dark');
-        themeToggle.innerHTML = '<i class="fa-solid fa-sun"></i> Light Mode';
-    } else {
-        localStorage.setItem('theme', 'light');
-        themeToggle.innerHTML = '<i class="fa-solid fa-moon"></i> Dark Mode';
+document.addEventListener('DOMContentLoaded', () => {
+    const path = window.location.pathname;
+    if (path === '/') {
+        initDashboard();
+    } else if (path.includes('/audit/')) {
+        initAudit();
+    } else if (path.includes('/history/')) {
+        initHistory();
     }
-    // Redraw charts to update colors if needed
-    loadAnalytics();
 });
 
-function showToast(msg, type='success') {
-    const container = qs('#toast-container');
-    const toast = document.createElement('div');
-    toast.className = `toast ${type}`;
-    toast.innerHTML = type === 'success' ? `<i class="fa-solid fa-circle-check"></i> ${msg}` : `<i class="fa-solid fa-circle-exclamation"></i> ${msg}`;
-    container.appendChild(toast);
-    setTimeout(() => toast.remove(), 4000);
-}
-
-function getCookie(name) {
-    const v = document.cookie.match('(^|;)\\s*' + name + '=\\s*([^;]+)');
-    return v ? v.pop() : '';
-}
-
-// Scrape functionality
-scrapeBtn.addEventListener('click', async () => {
-    const url = urlInput.value.trim();
-    if(!url) return showToast('Please enter a URL', 'error');
-    
-    loader.classList.remove('hidden');
-    btnText.textContent = 'Scraping...';
-    scrapeBtn.disabled = true;
-
-    try {
-        const res = await fetch('/api/scrape/', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
-            body: JSON.stringify({url})
-        });
-        const data = await res.json();
-        
-        if (res.ok) {
-            showToast('Website Scraped & Analyzed Successfully!');
-            urlInput.value = '';
-            await loadRecords();
-            await loadAnalytics();
-            await showLatestResult(data.id);
+function animateValue(obj, start, end, duration) {
+    let startTimestamp = null;
+    const step = (timestamp) => {
+        if (!startTimestamp) startTimestamp = timestamp;
+        const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+        obj.innerHTML = Math.floor(progress * (end - start) + start);
+        if (progress < 1) {
+            window.requestAnimationFrame(step);
         } else {
-            showToast(data.error || 'Scrape failed', 'error');
+            obj.innerHTML = end; // Ensure exact final value
         }
-    } catch(e) {
-        showToast('Network error', 'error');
+    };
+    window.requestAnimationFrame(step);
+}
+
+// Glow plugin for Chart.js
+const glowPlugin = {
+    id: 'glow',
+    beforeDatasetsDraw: (chart) => {
+        const ctx = chart.ctx;
+        ctx.save();
+        ctx.shadowColor = 'rgba(59, 130, 246, 0.6)';
+        ctx.shadowBlur = 15;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 5;
+    },
+    afterDatasetsDraw: (chart) => {
+        chart.ctx.restore();
     }
-    
-    loader.classList.add('hidden');
-    btnText.textContent = 'Scrape & Analyze';
-    scrapeBtn.disabled = false;
-});
+};
 
-// Load Analytics
-async function loadAnalytics() {
-    const res = await fetch('/api/analytics/');
-    const d = await res.json();
-    
-    totalBadge.innerHTML = `<i class="fa-solid fa-layer-group"></i> ${d.total_records} Records`;
+async function initDashboard() {
+    try {
+        const [recordsRes, analyticsRes] = await Promise.all([
+            fetch('/api/records/?page=1&per_page=5'),
+            fetch('/api/analytics/')
+        ]);
+        const records = await recordsRes.json();
+        const analytics = await analyticsRes.json();
 
-    dashboardCards.innerHTML = `
-        <div class="stat-card glass">
-            <div class="stat-value">${d.total_records}</div>
-            <div class="stat-label"><i class="fa-solid fa-database"></i> Total Records</div>
-        </div>
-        <div class="stat-card glass">
-            <div class="stat-value">${d.avg_seo_score.toFixed(1)}</div>
-            <div class="stat-label"><i class="fa-solid fa-ranking-star"></i> Avg SEO Score</div>
-        </div>
-        <div class="stat-card glass">
-            <div class="stat-value">${d.avg_links.toFixed(1)}</div>
-            <div class="stat-label"><i class="fa-solid fa-link"></i> Avg Links</div>
-        </div>
-        <div class="stat-card glass">
-            <div class="stat-value">${d.avg_images.toFixed(1)}</div>
-            <div class="stat-label"><i class="fa-solid fa-image"></i> Avg Images</div>
-        </div>
-        <div class="stat-card glass">
-            <div class="stat-value" style="font-size:1.5rem; word-break:break-all;">${d.top_domain || '-'}</div>
-            <div class="stat-label"><i class="fa-solid fa-globe"></i> Top Domain</div>
-        </div>
-        <div class="stat-card glass">
-            <div class="stat-value">${d.total_urls}</div>
-            <div class="stat-label"><i class="fa-solid fa-sitemap"></i> Unique URLs</div>
-        </div>
-    `;
-
-    renderCharts(d);
-}
-
-// Render Chart.js
-function renderCharts(data) {
-    if(domainsChart) domainsChart.destroy();
-    if(activityChart) activityChart.destroy();
-    if(seoTrendChart) seoTrendChart.destroy();
-
-    const isDark = document.body.classList.contains('dark-mode');
-    const textColor = isDark ? '#cbd5e1' : '#64748b';
-    const gridColor = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)';
-
-    Chart.defaults.color = textColor;
-    Chart.defaults.scale.grid.color = gridColor;
-
-    const ctxDomain = qs('#domains-chart').getContext('2d');
-    domainsChart = new Chart(ctxDomain, {
-        type: 'bar',
-        data: {
-            labels: data.domain_frequency.map(x => x.domain),
-            datasets: [{
-                label: 'Scrapes',
-                data: data.domain_frequency.map(x => x.count),
-                backgroundColor: 'rgba(37, 99, 235, 0.5)',
-                borderColor: '#2563eb',
-                borderWidth: 1,
-                borderRadius: 4
-            }]
-        },
-        options: { responsive: true }
-    });
-
-    const ctxActivity = qs('#activity-chart').getContext('2d');
-    activityChart = new Chart(ctxActivity, {
-        type: 'line',
-        data: {
-            labels: data.daily_activity.map(x => x.date),
-            datasets: [{
-                label: 'Scrapes per Day',
-                data: data.daily_activity.map(x => x.count),
-                borderColor: '#10b981',
-                backgroundColor: 'rgba(16, 185, 129, 0.1)',
-                tension: 0.3,
-                fill: true
-            }]
-        },
-        options: { responsive: true }
-    });
-
-    const ctxSeo = qs('#seo-trend-chart').getContext('2d');
-    seoTrendChart = new Chart(ctxSeo, {
-        type: 'line',
-        data: {
-            labels: data.seo_trend.map(x => x.date),
-            datasets: [{
-                label: 'Average SEO Score',
-                data: data.seo_trend.map(x => x.score),
-                borderColor: '#8b5cf6',
-                backgroundColor: 'rgba(139, 92, 246, 0.1)',
-                tension: 0.3,
-                fill: true
-            }]
-        },
-        options: { 
-            responsive: true,
-            scales: { y: { min: 0, max: 100 } }
-        }
-    });
-}
-
-// Load Records Table
-async function loadRecords() {
-    const q = searchInput.value.trim();
-    const domain = domainFilter.value.trim();
-    const res = await fetch(`/api/records/?q=${encodeURIComponent(q)}&domain=${encodeURIComponent(domain)}`);
-    const data = await res.json();
-    
-    recordsTbody.innerHTML = '';
-    data.items.forEach(it => {
-        const tr = document.createElement('tr');
-        const scoreColor = it.seo_score > 70 ? '#10b981' : it.seo_score > 40 ? '#f59e0b' : '#ef4444';
+        // Animate Stats
+        const avgSeo = Math.round(analytics.avg_seo_score || 0);
+        const totalAudits = analytics.total_records || 0;
+        const totalDomains = analytics.total_urls || 0;
         
-        tr.innerHTML = `
-            <td><i class="fa-solid fa-globe" style="color:var(--text-muted); margin-right:4px;"></i> ${it.domain}</td>
-            <td><a href="${it.url}" target="_blank" title="${it.url}">${(it.title || it.url).slice(0,35)}...</a></td>
-            <td>${it.links_count}</td>
-            <td>${it.images_count}</td>
-            <td><span class="badge" style="background:${scoreColor};color:white"><i class="fa-solid fa-star"></i> ${it.seo_score}</span></td>
-            <td>${new Date(it.scraped_at).toLocaleDateString()}</td>
-            <td>
-                <button class="btn btn-secondary" style="padding:0.4rem 0.6rem" onclick="showLatestResult(${it.id})"><i class="fa-solid fa-eye"></i></button>
-                <button class="btn btn-danger" style="padding:0.4rem 0.6rem" onclick="deleteRecord(${it.id})"><i class="fa-solid fa-trash"></i></button>
-            </td>
-        `;
-        recordsTbody.appendChild(tr);
-    });
-}
+        let trendChange = 0;
+        if(analytics.seo_trend && analytics.seo_trend.length > 1) {
+            const last = analytics.seo_trend[analytics.seo_trend.length-1].score;
+            const prev = analytics.seo_trend[analytics.seo_trend.length-2].score;
+            trendChange = last - prev;
+        }
+        
+        animateValue(document.getElementById('stat-avg-seo'), 0, avgSeo, 1000);
+        animateValue(document.getElementById('stat-total-audits'), 0, totalAudits, 1000);
+        animateValue(document.getElementById('stat-total-domains'), 0, totalDomains, 1000);
+        animateValue(document.getElementById('stat-trend-change'), 0, Math.abs(Math.round(trendChange)), 1000);
+        
+        // Update trend text
+        const tcEl = document.getElementById('stat-trend-change');
+        if(trendChange >= 0) { tcEl.textContent = '+' + tcEl.textContent; }
+        else { tcEl.textContent = '-' + tcEl.textContent; }
 
-// Generate Structure Tree HTML
-function generateStructureTree(headings) {
-    let html = '<div class="tree-node"><div class="tree-node-item"><i class="fa-solid fa-house tree-icon"></i> <b>Document Root</b></div>';
-    
-    ['h1', 'h2', 'h3'].forEach(level => {
-        if (headings[level] && headings[level].length) {
-            html += `<div class="tree-node"><div class="tree-node-item"><i class="fa-solid fa-heading tree-icon"></i> <b>${level.toUpperCase()} Tags (${headings[level].length})</b></div>`;
-            headings[level].forEach(text => {
-                html += `<div class="tree-node"><div class="tree-node-item"><i class="fa-regular fa-file-lines tree-icon"></i> ${text}</div></div>`;
+        if(analytics.seo_trend && analytics.seo_trend.length > 1) {
+            const diff = analytics.seo_trend[analytics.seo_trend.length-1].score - analytics.seo_trend[0].score;
+            const trendLabel = document.getElementById('trend-seo');
+            if(diff >= 0) { trendLabel.textContent = `+${diff.toFixed(1)}%`; trendLabel.parentElement.className = 'mt-2 text-success fs-8 fw-semibold trend-indicator'; trendLabel.previousElementSibling.className = 'bi bi-arrow-up-right'; }
+            else { trendLabel.textContent = `${diff.toFixed(1)}%`; trendLabel.parentElement.className = 'mt-2 text-danger fs-8 fw-semibold trend-indicator'; trendLabel.previousElementSibling.className = 'bi bi-arrow-down-right'; }
+        }
+
+        // Recent Records
+        const tbody = document.getElementById('recent-records-tbody');
+        if (records.items && records.items.length > 0) {
+            tbody.innerHTML = records.items.map(item => `
+                <tr>
+                    <td class="fw-semibold text-primary">${item.domain}</td>
+                    <td><span class="d-inline-block text-truncate" style="max-width: 200px;">${item.url}</span></td>
+                    <td><span class="badge ${item.seo_score >= 80 ? 'bg-success' : (item.seo_score >= 50 ? 'bg-warning' : 'bg-danger')}">${item.seo_score}</span></td>
+                    <td class="text-muted fs-7">${new Date(item.scraped_at).toLocaleDateString()}</td>
+                    <td><a href="/report/${item.id}/" class="btn btn-sm btn-outline-secondary">View</a></td>
+                </tr>
+            `).join('');
+        } else {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted">No records found.</td></tr>';
+        }
+
+        // Charts Setup
+        Chart.register(glowPlugin);
+
+        // SEO Trend Line Chart
+        const ctxTrend = document.getElementById('seoTrendChart').getContext('2d');
+        if(analytics.seo_trend) {
+            // Gradient Line
+            const gradientStroke = ctxTrend.createLinearGradient(0, 0, 500, 0);
+            gradientStroke.addColorStop(0, '#3B82F6');
+            gradientStroke.addColorStop(1, '#8B5CF6');
+
+            // Gradient Fill
+            const gradientFill = ctxTrend.createLinearGradient(0, 0, 0, 300);
+            gradientFill.addColorStop(0, 'rgba(59, 130, 246, 0.4)');
+            gradientFill.addColorStop(1, 'rgba(139, 92, 246, 0.0)');
+
+            new Chart(ctxTrend, {
+                type: 'line',
+                data: {
+                    labels: analytics.seo_trend.map(t => new Date(t.date).toLocaleDateString('en-US', {month: 'short', day: 'numeric'})),
+                    datasets: [{
+                        label: 'SEO Score',
+                        data: analytics.seo_trend.map(t => t.score),
+                        borderColor: gradientStroke,
+                        backgroundColor: gradientFill,
+                        borderWidth: 4,
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 6,
+                        pointHoverRadius: 10,
+                        pointBackgroundColor: '#111827',
+                        pointBorderColor: '#3B82F6',
+                        pointBorderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: {
+                        duration: 2000,
+                        easing: 'easeOutQuart'
+                    },
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: 'rgba(17, 24, 39, 0.95)',
+                            titleColor: '#F8FAFC',
+                            bodyColor: '#F8FAFC',
+                            borderColor: '#3B82F6',
+                            borderWidth: 1,
+                            padding: 12,
+                            displayColors: false,
+                            titleFont: { size: 13 },
+                            bodyFont: { size: 14, weight: 'bold' },
+                            callbacks: {
+                                label: function(context) {
+                                    let diffText = '';
+                                    if(context.dataIndex > 0) {
+                                        const prev = context.dataset.data[context.dataIndex - 1];
+                                        const diff = context.raw - prev;
+                                        if(diff > 0) diffText = ` (▲ +${diff.toFixed(1)})`;
+                                        else if(diff < 0) diffText = ` (▼ ${diff.toFixed(1)})`;
+                                        else diffText = ' (=)';
+                                    }
+                                    return `SEO Score: ${context.raw}${diffText}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: { min: 0, max: 100, grid: { color: 'rgba(255,255,255,0.05)', drawBorder: false }, ticks: {color: '#94A3B8', padding: 10} },
+                        x: { grid: { display: false, drawBorder: false }, ticks: {color: '#94A3B8', padding: 10} }
+                    }
+                }
             });
-            html += `</div>`;
         }
-    });
-    
-    html += '</div>';
-    return html;
-}
 
-// Show Latest Result / Detail
-async function showLatestResult(id) {
-    const res = await fetch(`/api/records/${id}/`);
-    const d = await res.json();
-    
-    latestResultSec.classList.remove('hidden');
-    latestResultSec.dataset.currentId = id;
-    
-    const scoreColor = d.seo_score > 70 ? '#10b981' : d.seo_score > 40 ? '#f59e0b' : '#ef4444';
-    qs('#seo-score-val').textContent = d.seo_score;
-    qs('#seo-score-val').style.color = scoreColor;
-    qs('#seo-progress').style.background = `conic-gradient(${scoreColor} ${d.seo_score * 3.6}deg, var(--glass-border) 0deg)`;
-    
-    qs('#latest-title').textContent = d.title || 'No Title Found';
-    qs('#latest-domain span').textContent = d.domain;
-    qs('#latest-meta').textContent = d.meta_description || 'No meta description found.';
-    qs('#latest-time').textContent = new Date(d.scraped_at).toLocaleString();
-    
-    qs('#latest-links-count').textContent = d.links_count;
-    qs('#latest-images-count').textContent = d.images_count;
-    qs('#latest-headings-count').textContent = d.headings_count;
-    qs('#latest-paragraphs-count').textContent = d.paragraph_count;
-    
-    qs('#latest-internal').textContent = d.internal_links_count;
-    qs('#latest-external').textContent = d.external_links_count;
-    
-    qs('#robots-status').innerHTML = d.robots_txt_exists 
-        ? '<span style="color:#10b981"><i class="fa-solid fa-check-circle"></i> Accessible</span>' 
-        : '<span style="color:#ef4444"><i class="fa-solid fa-times-circle"></i> Not Found</span>';
-        
-    const kwContainer = qs('#latest-keywords');
-    kwContainer.innerHTML = '';
-    d.keywords.forEach(kw => {
-        const t = document.createElement('span');
-        t.className = 'tag';
-        t.textContent = `${kw.word} (${kw.count})`;
-        kwContainer.appendChild(t);
-    });
-    
-    // Render Link Pie Chart
-    if(linksPieChart) linksPieChart.destroy();
-    const ctxPie = qs('#links-pie-chart').getContext('2d');
-    linksPieChart = new Chart(ctxPie, {
-        type: 'doughnut',
-        data: {
-            labels: ['Internal', 'External'],
-            datasets: [{
-                data: [d.internal_links_count, d.external_links_count],
-                backgroundColor: ['#3b82f6', '#f59e0b'],
-                borderWidth: 0
-            }]
-        },
-        options: { 
-            responsive: false, 
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } }
+        // Domain Distribution Doughnut Chart
+        const ctxDomain = document.getElementById('domainChart').getContext('2d');
+        if(analytics.domain_frequency) {
+            const colors = ['#3B82F6', '#8B5CF6', '#10B981', '#F59E0B', '#EF4444'];
+            
+            // Create gradients for segments
+            const segmentGradients = colors.map(color => {
+                const grad = ctxDomain.createLinearGradient(0, 0, 0, 200);
+                grad.addColorStop(0, color);
+                grad.addColorStop(1, color + '80'); // add transparency
+                return grad;
+            });
+
+            new Chart(ctxDomain, {
+                type: 'doughnut',
+                data: {
+                    labels: analytics.domain_frequency.map(d => d.domain),
+                    datasets: [{
+                        data: analytics.domain_frequency.map(d => d.count),
+                        backgroundColor: segmentGradients,
+                        hoverBackgroundColor: colors,
+                        borderWidth: 2,
+                        borderColor: '#111827',
+                        hoverOffset: 4,
+                        cutout: '70%'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { animateScale: true, animateRotate: true, duration: 1500 },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: 'rgba(17, 24, 39, 0.95)',
+                            borderColor: 'rgba(255,255,255,0.1)',
+                            borderWidth: 1,
+                            padding: 10,
+                            bodyFont: { size: 14 }
+                        }
+                    }
+                }
+            });
+
+            // Center Text
+            const totalD = analytics.domain_frequency.reduce((acc, curr) => acc + curr.count, 0);
+            animateValue(document.getElementById('doughnut-center-count'), 0, totalD, 1000);
+
+            // Custom Legend HTML
+            const legendContainer = document.getElementById('custom-domain-legend');
+            legendContainer.innerHTML = analytics.domain_frequency.map((d, i) => {
+                const percent = totalD > 0 ? Math.round((d.count / totalD) * 100) : 0;
+                return `
+                <div class="legend-pill">
+                    <div class="legend-color" style="background: ${colors[i % colors.length]}"></div>
+                    <div class="legend-domain" title="${d.domain}">${d.domain}</div>
+                    <div class="legend-value">${d.count}</div>
+                    <div class="legend-percent">${percent}%</div>
+                </div>
+                `;
+            }).join('');
         }
-    });
-    
-    // Populate Tabs
-    const renderList = (arr) => arr.length ? `<ul>${arr.map(x=>`<li>${x}</li>`).join('')}</ul>` : '<p>No data</p>';
-    
-    let headingsHtml = '';
-    ['h1','h2','h3'].forEach(h => {
-        if(d.headings[h] && d.headings[h].length) {
-            headingsHtml += `<h4>${h.toUpperCase()}</h4><ul>${d.headings[h].map(x=>`<li>${x}</li>`).join('')}</ul>`;
-        }
-    });
-    
-    qs('#tab-structure').innerHTML = generateStructureTree(d.headings);
-    qs('#tab-headings').innerHTML = headingsHtml || '<p>No headings found.</p>';
-    qs('#tab-links').innerHTML = renderList(d.links);
-    qs('#tab-images').innerHTML = renderList(d.images);
-    qs('#tab-paragraphs').innerHTML = renderList(d.paragraphs);
-    
-    latestResultSec.scrollIntoView({behavior: 'smooth'});
-}
 
-// Tabs Logic
-qsa('.tab-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-        const target = btn.dataset.target;
-        qsa('.tab-btn').forEach(b => b.classList.remove('active'));
-        qsa('.tab-content').forEach(c => c.classList.remove('active'));
-        btn.classList.add('active');
-        qs(`#${target}`).classList.add('active');
-    });
-});
-
-// Sidebar Navigation
-qsa('.nav-links a').forEach(link => {
-    link.addEventListener('click', (e) => {
-        qsa('.nav-links li').forEach(li => li.classList.remove('active'));
-        link.parentElement.classList.add('active');
-    });
-});
-
-// Delete logic
-let deleteTargetId = null;
-const confirmModal = qs('#confirm-modal');
-async function deleteRecord(id) {
-    deleteTargetId = id;
-    confirmModal.classList.remove('hidden');
-}
-
-qs('#cancel-delete').addEventListener('click', () => confirmModal.classList.add('hidden'));
-qs('#confirm-delete').addEventListener('click', async () => {
-    if(!deleteTargetId) return;
-    const res = await fetch(`/api/records/${deleteTargetId}/delete/`, {
-        method: 'POST',
-        headers: { 'X-CSRFToken': getCookie('csrftoken') }
-    });
-    if(res.ok) {
-        showToast('Record deleted');
-        loadRecords();
-        loadAnalytics();
-        if(latestResultSec.dataset.currentId == deleteTargetId) {
-            latestResultSec.classList.add('hidden');
-        }
+    } catch (e) {
+        console.error(e);
     }
-    confirmModal.classList.add('hidden');
-    deleteTargetId = null;
-});
+}
 
-qs('#delete-all-btn').addEventListener('click', async () => {
-    if(!confirm('Are you sure you want to delete EVERYTHING?')) return;
-    const res = await fetch('/api/records/delete_all/', {
-        method: 'POST',
-        headers: { 'X-CSRFToken': getCookie('csrftoken') }
+// --- AUDIT ---
+function initAudit() {
+    const form = document.getElementById('audit-form');
+    const input = document.getElementById('audit-url');
+    const btnText = document.getElementById('audit-btn-text');
+    const spinner = document.getElementById('audit-spinner');
+    const btn = document.getElementById('audit-btn');
+    const msg = document.getElementById('audit-message');
+
+    if(!form) return;
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const url = input.value.trim();
+        if(!url) return;
+
+        btn.disabled = true;
+        btnText.classList.add('d-none');
+        spinner.classList.remove('d-none');
+        msg.classList.add('d-none');
+
+        try {
+            const res = await fetch('/api/scrape/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.csrftoken },
+                body: JSON.stringify({ url })
+            });
+            const data = await res.json();
+            
+            if(!res.ok) throw new Error(data.error || 'Failed to analyze URL');
+
+            msg.className = 'alert alert-success mt-4';
+            msg.innerHTML = `<i class="bi bi-check-circle-fill me-2"></i> Audit complete! SEO Score: <strong>${data.seo_score}</strong>. Redirecting...`;
+            msg.classList.remove('d-none');
+            
+            setTimeout(() => {
+                window.location.href = `/report/${data.id}/`;
+            }, 1500);
+
+        } catch (err) {
+            msg.className = 'alert alert-danger mt-4';
+            msg.innerHTML = `<i class="bi bi-exclamation-triangle-fill me-2"></i> ${err.message}`;
+            msg.classList.remove('d-none');
+            btn.disabled = false;
+            btnText.classList.remove('d-none');
+            spinner.classList.add('d-none');
+        }
     });
-    if(res.ok) {
-        showToast('All records deleted');
-        loadRecords();
-        loadAnalytics();
-        latestResultSec.classList.add('hidden');
+}
+
+// --- HISTORY ---
+function initHistory() {
+    let currentPage = 1;
+    let searchQuery = '';
+    const tbody = document.getElementById('history-tbody');
+    const searchInput = document.getElementById('history-search');
+    
+    async function fetchHistory() {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center py-5"><div class="spinner-border text-primary"></div></td></tr>';
+        try {
+            const res = await fetch(`/api/records/?page=${currentPage}&q=${encodeURIComponent(searchQuery)}`);
+            const data = await res.json();
+            
+            document.getElementById('history-count').textContent = `Showing ${data.items.length} of ${data.total} results`;
+            
+            if(data.items.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center py-5 text-muted">No records found.</td></tr>';
+                document.getElementById('history-pagination').innerHTML = '';
+                return;
+            }
+
+            tbody.innerHTML = data.items.map(item => `
+                <tr>
+                    <td>
+                        <div class="fw-semibold text-primary">${item.domain}</div>
+                        <div class="text-muted fs-8 text-truncate" style="max-width:250px;">${item.url}</div>
+                    </td>
+                    <td><span class="badge ${item.seo_score >= 80 ? 'bg-success' : (item.seo_score >= 50 ? 'bg-warning' : 'bg-danger')}">${item.seo_score}</span></td>
+                    <td>
+                        <span class="badge bg-dark border text-muted fw-normal"><i class="bi bi-link-45deg"></i> ${item.links_count}</span>
+                        <span class="badge bg-dark border text-muted fw-normal"><i class="bi bi-image"></i> ${item.images_count}</span>
+                    </td>
+                    <td class="text-muted fs-7">${new Date(item.scraped_at).toLocaleDateString()}</td>
+                    <td class="text-end">
+                        <a href="/report/${item.id}/" class="btn btn-sm btn-icon"><i class="bi bi-eye"></i></a>
+                        <button class="btn btn-sm btn-icon text-danger" onclick="deleteRecord(${item.id})"><i class="bi bi-trash"></i></button>
+                    </td>
+                </tr>
+            `).join('');
+
+            let pagHtml = '';
+            for(let i=1; i<=data.num_pages; i++){
+                pagHtml += `<li class="page-item ${i===currentPage ? 'active' : ''}"><button class="page-link" onclick="window.goToPage(${i})">${i}</button></li>`;
+            }
+            document.getElementById('history-pagination').innerHTML = pagHtml;
+
+        } catch(e) {}
     }
-});
 
-qs('#export-all-btn').addEventListener('click', () => {
-    window.location = '/api/export_csv/';
-});
+    window.goToPage = (p) => { currentPage = p; fetchHistory(); };
+    window.deleteRecord = async (id) => {
+        if(confirm('Delete record?')) {
+            await fetch(`/api/records/${id}/delete/`, { method:'POST', headers:{'X-CSRFToken':window.csrftoken} });
+            fetchHistory();
+        }
+    };
 
-searchInput.addEventListener('input', () => { clearTimeout(window.searchTimeout); window.searchTimeout = setTimeout(loadRecords, 300); });
-domainFilter.addEventListener('input', () => { clearTimeout(window.filterTimeout); window.filterTimeout = setTimeout(loadRecords, 300); });
+    let timeout = null;
+    searchInput.addEventListener('input', (e) => {
+        clearTimeout(timeout);
+        timeout = setTimeout(() => {
+            searchQuery = e.target.value;
+            currentPage = 1;
+            fetchHistory();
+        }, 500);
+    });
 
-// Init
-loadRecords();
-loadAnalytics();
+    document.getElementById('delete-all-btn').addEventListener('click', async () => {
+        if(confirm('Delete ALL records?')) {
+            await fetch('/api/records/delete_all/', { method:'POST', headers:{'X-CSRFToken':window.csrftoken} });
+            fetchHistory();
+        }
+    });
+
+    fetchHistory();
+}

@@ -16,6 +16,24 @@ from .analytics import get_analytics
 def index(request):
     return render(request, 'index.html')
 
+def dashboard(request):
+    return render(request, 'dashboard.html')
+
+def audit(request):
+    return render(request, 'audit.html')
+
+def history(request):
+    return render(request, 'history.html')
+
+def analytics_page(request):
+    return render(request, 'analytics.html')
+
+def export_page(request):
+    return render(request, 'export.html')
+
+def report_detail_page(request, pk):
+    return render(request, 'report_detail.html', {'record_id': pk})
+
 
 @require_POST
 def scrape_url(request):

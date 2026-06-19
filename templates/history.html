@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block title %}Analysis History{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 fade-in">
+    <div>
+        <h1 class="h3 mb-1 text-light">Analysis History</h1>
+        <p class="text-muted mb-0">Review and manage your deep-web intelligence crawls.</p>
+    </div>
+    <button class="btn btn-outline-danger" id="delete-all-btn"><i class="bi bi-trash me-2"></i>Purge Data</button>
+</div>
+
+<div class="glass-card p-0 fade-in" style="animation-delay: 0.1s;">
+    <div class="p-4 border-bottom border-light-subtle d-flex gap-3">
+        <div class="search-box flex-grow-1 position-relative">
+            <i class="bi bi-search position-absolute top-50 translate-middle-y ms-3 text-muted"></i>
+            <input type="text" id="history-search" class="form-control ps-5" placeholder="Filter by domain or URL...">
+        </div>
+    </div>
+    
+    <div class="table-responsive">
+        <table class="table custom-table mb-0">
+            <thead>
+                <tr>
+                    <th>Domain / URL</th>
+                    <th>SEO Score</th>
+                    <th>Elements</th>
+                    <th>Date</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="history-tbody">
+                <tr><td colspan="5" class="text-center py-5"><div class="spinner-border text-primary"></div></td></tr>
+            </tbody>
+        </table>
+    </div>
+    
+    <div class="p-4 border-top border-light-subtle d-flex justify-content-between align-items-center">
+        <span class="text-muted fs-7" id="history-count">Showing 0 results</span>
+        <nav>
+            <ul class="pagination pagination-sm mb-0" id="history-pagination"></ul>
+        </nav>
+    </div>
+</div>
+{% endblock %}

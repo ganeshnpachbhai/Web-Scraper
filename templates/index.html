@@ -1,236 +1,310 @@
-<!doctype html>
+{% load static %}
+<!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Website Analysis & SEO Dashboard</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AetherScrape</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="/static/css/style.css" />
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
-<body class="light-mode">
-    
-    <div class="layout">
+<body class="dark-theme">
+    <div class="app-container">
         <!-- Sidebar -->
-        <aside class="sidebar glass">
-            <div class="sidebar-header">
-                <div class="logo-icon"><i class="fa-solid fa-chart-line"></i></div>
-                <div class="brand-text">SEO Matrix</div>
+        <aside class="sidebar">
+            <div class="logo-area">
+                <div class="logo-icon">
+                    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+                        <path d="M12 8V12L15 15" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <div class="logo-text">
+                    <h1>Aether<span>Scrape</span></h1>
+                    <span class="logo-sub">WEB INTELLIGENCE</span>
+                </div>
             </div>
-            <ul class="nav-links">
-                <li class="active"><a href="#"><i class="fa-solid fa-house"></i> Dashboard</a></li>
-                <li><a href="#records-section"><i class="fa-solid fa-database"></i> Records</a></li>
-                <li><a href="#analytics-section"><i class="fa-solid fa-chart-pie"></i> Analytics</a></li>
-            </ul>
-            <div class="sidebar-footer">
-                <button id="theme-toggle" class="btn btn-secondary w-100">
-                    <i class="fa-solid fa-moon"></i> Dark Mode
-                </button>
+
+            <nav class="nav-menu">
+                <a href="#" class="nav-item active" data-target="dashboard">
+                    <i class="fa-solid fa-border-all"></i> Dashboard
+                </a>
+                <a href="#" class="nav-item" data-target="new-audit">
+                    <i class="fa-solid fa-magnifying-glass-chart"></i> New Audit
+                </a>
+                <a href="#" class="nav-item" data-target="history">
+                    <i class="fa-solid fa-clock-rotate-left"></i> History
+                </a>
+                <a href="#" class="nav-item" data-target="analytics">
+                    <i class="fa-solid fa-chart-line"></i> Analytics
+                </a>
+                <a href="#" class="nav-item" id="export-nav">
+                    <i class="fa-solid fa-arrow-up-from-bracket"></i> Export
+                </a>
+            </nav>
+
+            <div class="nav-bottom">
+                <a href="#" class="nav-item">
+                    <i class="fa-solid fa-gear"></i> Settings
+                </a>
             </div>
         </aside>
 
         <!-- Main Content -->
         <main class="main-content">
-            <!-- Top Navigation -->
-            <nav class="topbar glass">
-                <div class="topbar-left">
-                    <h2 class="page-title">Dashboard Overview</h2>
+            <!-- Top Nav -->
+            <header class="top-nav">
+                <div class="search-container">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="global-search" placeholder="Search audit history...">
                 </div>
-                <div class="nav-actions">
-                    <span class="badge glass" id="total-badge"><i class="fa-solid fa-layer-group"></i> 0 Records</span>
-                    <button class="btn btn-primary" id="export-all-btn"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
-                </div>
-            </nav>
-
-            <!-- Toasts -->
-            <div id="toast-container"></div>
-
-            <div class="container-fluid">
-                <!-- Hero Section -->
-                <section class="hero glass fade-in">
-                    <h1>Analyze Any Website</h1>
-                    <p>Enter a URL to perform a comprehensive SEO, Keyword, and Link Analysis.</p>
-                    <div class="search-box">
-                        <i class="fa-solid fa-link input-icon"></i>
-                        <input type="url" id="url-input" placeholder="https://example.com" />
-                        <button class="btn btn-primary" id="scrape-btn">
-                            <span class="btn-text">Scrape & Analyze</span>
-                            <span class="loader hidden"></span>
-                        </button>
-                    </div>
-                </section>
-
-                <!-- Analytics Dashboard (6 Cards) -->
-                <section class="dashboard fade-in" id="dashboard-cards">
-                    <!-- Populated via JS -->
-                    <div class="skeleton-card"></div>
-                    <div class="skeleton-card"></div>
-                    <div class="skeleton-card"></div>
-                    <div class="skeleton-card"></div>
-                    <div class="skeleton-card"></div>
-                    <div class="skeleton-card"></div>
-                </section>
-
-                <!-- Data Visualization (Charts) -->
-                <section class="charts-section fade-in" id="analytics-section">
-                    <div class="chart-container glass">
-                        <h3><i class="fa-solid fa-trophy"></i> Top Scraped Domains</h3>
-                        <canvas id="domains-chart"></canvas>
-                    </div>
-                    <div class="chart-container glass">
-                        <h3><i class="fa-solid fa-arrow-trend-up"></i> Average SEO Trend (Last 7 Days)</h3>
-                        <canvas id="seo-trend-chart"></canvas>
-                    </div>
-                    <div class="chart-container glass">
-                        <h3><i class="fa-solid fa-chart-line"></i> Scraping Activity</h3>
-                        <canvas id="activity-chart"></canvas>
-                    </div>
-                </section>
-
-                <!-- Latest Scraped Result Section -->
-                <section class="latest-result hidden fade-in" id="latest-result">
-                    <div class="glass panel">
-                        <div class="panel-header">
-                            <h2><i class="fa-solid fa-magnifying-glass-chart"></i> Latest Analysis Result</h2>
-                            <span class="timestamp" id="latest-time"></span>
+                <div class="top-actions">
+                    <button class="icon-btn"><i class="fa-regular fa-bell"></i></button>
+                    <button class="icon-btn"><i class="fa-solid fa-circle-half-stroke"></i></button>
+                    <div class="user-profile">
+                        <div class="user-info">
+                            <span class="user-name">Alex Rivera</span>
+                            <span class="user-plan">Pro Intelligence Plan</span>
                         </div>
+                    </div>
+                </div>
+            </header>
+
+            <div class="content-scroll">
+                
+                <!-- DASHBOARD VIEW -->
+                <div id="view-dashboard" class="view-section">
+                    <div class="dashboard-grid">
                         
-                        <div class="result-summary">
-                            <div class="seo-score-container">
-                                <div class="circular-progress" id="seo-progress">
-                                    <span class="progress-value" id="seo-score-val">0</span>
+                        <!-- Latest Analysis -->
+                        <div class="card latest-analysis-card">
+                            <div class="card-header-flex">
+                                <h2>Latest Analysis</h2>
+                                <button class="icon-btn-small"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+                            </div>
+                            <span class="accent-link" id="latest-url">example.com</span>
+                            
+                            <div class="analysis-stats">
+                                <div class="score-circle-container">
+                                    <svg viewBox="0 0 36 36" class="circular-chart green">
+                                      <path class="circle-bg"
+                                        d="M18 2.0845
+                                          a 15.9155 15.9155 0 0 1 0 31.831
+                                          a 15.9155 15.9155 0 0 1 0 -31.831"
+                                      />
+                                      <path class="circle" id="latest-score-circle"
+                                        stroke-dasharray="85, 100"
+                                        d="M18 2.0845
+                                          a 15.9155 15.9155 0 0 1 0 31.831
+                                          a 15.9155 15.9155 0 0 1 0 -31.831"
+                                      />
+                                      <text x="18" y="20.35" class="percentage" id="latest-score-text">85</text>
+                                    </svg>
+                                    <div class="score-badge">HEALTHY</div>
                                 </div>
-                                <p>SEO Score</p>
-                            </div>
-                            <div class="summary-details">
-                                <h3 id="latest-title"></h3>
-                                <p class="domain" id="latest-domain"><i class="fa-solid fa-globe"></i> <span></span></p>
-                                <p class="meta-desc" id="latest-meta"></p>
-                            </div>
-                        </div>
-
-                        <div class="stats-grid">
-                            <div class="stat-box glass">
-                                <h4><i class="fa-solid fa-link"></i> Links</h4>
-                                <span id="latest-links-count">0</span>
-                            </div>
-                            <div class="stat-box glass">
-                                <h4><i class="fa-solid fa-image"></i> Images</h4>
-                                <span id="latest-images-count">0</span>
-                            </div>
-                            <div class="stat-box glass">
-                                <h4><i class="fa-solid fa-heading"></i> Headings</h4>
-                                <span id="latest-headings-count">0</span>
-                            </div>
-                            <div class="stat-box glass">
-                                <h4><i class="fa-solid fa-align-left"></i> Paragraphs</h4>
-                                <span id="latest-paragraphs-count">0</span>
-                            </div>
-                        </div>
-
-                        <!-- Advanced Insights Modules -->
-                        <div class="advanced-insights">
-                            <!-- Internal vs External Links -->
-                            <div class="insight-card glass">
-                                <h3>Link Analysis</h3>
-                                <canvas id="links-pie-chart" width="200" height="200"></canvas>
-                                <div class="link-stats">
-                                    <div><span class="dot internal"></span> Internal: <b id="latest-internal">0</b></div>
-                                    <div><span class="dot external"></span> External: <b id="latest-external">0</b></div>
+                                <div class="analysis-meta">
+                                    <div class="meta-item">
+                                        <label>CRAWL DATE</label>
+                                        <div class="value" id="latest-date">Oct 24, 2024 · 14:20</div>
+                                    </div>
+                                    <div class="meta-item">
+                                        <label>META STATUS</label>
+                                        <div class="value success"><i class="fa-solid fa-circle-check"></i> Description optimized</div>
+                                    </div>
                                 </div>
                             </div>
                             
-                            <!-- Robots.txt -->
-                            <div class="insight-card glass">
-                                <h3>Robots.txt Status</h3>
-                                <div id="robots-status" class="status-indicator"></div>
-                            </div>
-
-                            <!-- Top Keywords -->
-                            <div class="insight-card glass keyword-card">
-                                <h3>Top Keywords</h3>
-                                <div id="latest-keywords" class="keyword-tags"></div>
-                            </div>
+                            <p class="analysis-desc" id="latest-desc">
+                                "Experience seamless web navigation with example.com. Our platform offers cutting-edge solutions..."
+                            </p>
+                            
+                            <button class="btn btn-full btn-dark" onclick="switchView('history')">View Full Report</button>
                         </div>
 
-                        <!-- Content Preview Tabs -->
-                        <div class="tabs-container">
-                            <div class="tabs">
-                                <button class="tab-btn active" data-target="tab-structure"><i class="fa-solid fa-sitemap"></i> Structure Tree</button>
-                                <button class="tab-btn" data-target="tab-headings"><i class="fa-solid fa-heading"></i> Headings</button>
-                                <button class="tab-btn" data-target="tab-links"><i class="fa-solid fa-link"></i> Links</button>
-                                <button class="tab-btn" data-target="tab-images"><i class="fa-solid fa-image"></i> Images</button>
-                                <button class="tab-btn" data-target="tab-paragraphs"><i class="fa-solid fa-align-left"></i> Paragraphs</button>
-                            </div>
-                            <div class="tab-content active" id="tab-structure"></div>
-                            <div class="tab-content" id="tab-headings"></div>
-                            <div class="tab-content" id="tab-links"></div>
-                            <div class="tab-content" id="tab-images"></div>
-                            <div class="tab-content" id="tab-paragraphs"></div>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- Records Management -->
-                <section class="records-management fade-in" id="records-section">
-                    <div class="glass panel">
-                        <div class="panel-header d-flex-between">
-                            <h2><i class="fa-solid fa-database"></i> Scraped Records</h2>
-                            <div class="table-actions">
-                                <div class="filter-group">
-                                    <i class="fa-solid fa-search"></i>
-                                    <input type="text" id="search-input" placeholder="Search URL or Title..." class="search-input" />
+                        <!-- SEO Score Trend -->
+                        <div class="card chart-card">
+                            <div class="card-header-flex">
+                                <div>
+                                    <h2>SEO Score Trend</h2>
+                                    <p class="subtitle">Performance over last 30 days</p>
                                 </div>
-                                <div class="filter-group">
-                                    <i class="fa-solid fa-filter"></i>
-                                    <input type="text" id="domain-filter" placeholder="Filter by Domain..." class="search-input" />
+                                <div class="time-filters">
+                                    <button class="time-btn active">1M</button>
+                                    <button class="time-btn">3M</button>
+                                    <button class="time-btn">1Y</button>
                                 </div>
-                                <button class="btn btn-danger" id="delete-all-btn"><i class="fa-solid fa-trash"></i> Delete All</button>
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="seoTrendChart"></canvas>
                             </div>
                         </div>
-                        
-                        <div class="table-responsive">
-                            <table class="data-table">
-                                <thead>
-                                    <tr>
-                                        <th>Domain</th>
-                                        <th>Title</th>
-                                        <th>Links</th>
-                                        <th>Images</th>
-                                        <th>SEO Score</th>
-                                        <th>Scraped Date</th>
-                                        <th>Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="records-tbody">
+
+                        <!-- Domain Distribution -->
+                        <div class="card distribution-card">
+                            <h2>Domain Distribution</h2>
+                            <div class="distribution-content">
+                                <div class="doughnut-container">
+                                    <canvas id="domainChart"></canvas>
+                                </div>
+                                <div class="distribution-legend" id="domain-legend">
                                     <!-- Populated by JS -->
-                                </tbody>
-                            </table>
+                                </div>
+                            </div>
                         </div>
-                        <div class="pagination" id="pagination"></div>
+
+                        <!-- Details Tabs -->
+                        <div class="card tabs-card">
+                            <div class="tabs-header">
+                                <button class="tab-btn active">Keywords</button>
+                                <button class="tab-btn">Headings</button>
+                                <button class="tab-btn">Links</button>
+                                <button class="tab-btn">Content</button>
+                            </div>
+                            <div class="tabs-body">
+                                <div class="progress-item">
+                                    <div class="progress-label">
+                                        <span>Web Intelligence <span class="badge badge-dark">HIGH DENSITY</span></span>
+                                        <span id="stat-links-val">24 instances</span>
+                                    </div>
+                                    <div class="progress-bar-bg"><div class="progress-bar fill-blue" id="stat-links-bar" style="width: 75%"></div></div>
+                                </div>
+                                <div class="progress-item">
+                                    <div class="progress-label">
+                                        <span>Data Analytics</span>
+                                        <span id="stat-images-val">18 instances</span>
+                                    </div>
+                                    <div class="progress-bar-bg"><div class="progress-bar fill-purple" id="stat-images-bar" style="width: 50%"></div></div>
+                                </div>
+                                
+                                <div class="tags-container">
+                                    <span class="tag">Cloud Infrastructure</span>
+                                    <span class="tag">Enterprise SEO</span>
+                                    <span class="tag">Crawler Bot</span>
+                                    <span class="tag">Indexing</span>
+                                    <span class="tag">JSON-LD</span>
+                                    <span class="tag-more">+14 more</span>
+                                </div>
+                            </div>
+                        </div>
+
                     </div>
-                </section>
+                </div>
+
+                <!-- NEW AUDIT VIEW -->
+                <div id="view-new-audit" class="view-section hidden">
+                    <div class="page-header">
+                        <div class="breadcrumbs">Home <span>&rsaquo;</span> New Audit</div>
+                        <h1>Start New Audit</h1>
+                        <p class="subtitle">Run a deep-web intelligence crawl on a target URL.</p>
+                    </div>
+                    
+                    <div class="card new-audit-card">
+                        <form id="scrape-form" class="audit-form">
+                            <div class="input-group-large">
+                                <i class="fa-solid fa-link"></i>
+                                <input type="url" id="scrape-url" placeholder="https://target-website.com" required>
+                                <button type="submit" class="btn btn-primary" id="scrape-btn">
+                                    <span class="btn-text">Run Audit</span>
+                                    <i class="fa-solid fa-circle-notch fa-spin hidden" id="scrape-spinner"></i>
+                                </button>
+                            </div>
+                        </form>
+                        <div id="scrape-message" class="message hidden"></div>
+                    </div>
+                </div>
+
+                <!-- HISTORY VIEW -->
+                <div id="view-history" class="view-section hidden">
+                    <div class="page-header flex-header">
+                        <div>
+                            <div class="breadcrumbs">Home <span>&rsaquo;</span> History</div>
+                            <h1>Analysis History</h1>
+                            <p class="subtitle">Review and manage your deep-web intelligence crawls.</p>
+                        </div>
+                        <button class="btn btn-light" onclick="switchView('new-audit')"><i class="fa-solid fa-plus"></i> New Audit</button>
+                    </div>
+
+                    <div class="filters-bar">
+                        <div class="filter-input">
+                            <i class="fa-solid fa-link"></i>
+                            <input type="text" id="history-search" placeholder="Filter by URL...">
+                        </div>
+                        <div class="filter-dropdown">
+                            <i class="fa-regular fa-calendar"></i> Last 30 Days <i class="fa-solid fa-chevron-down ms-auto"></i>
+                        </div>
+                        <div class="filter-dropdown">
+                            <i class="fa-solid fa-bars-staggered"></i> All Statuses <i class="fa-solid fa-chevron-down ms-auto"></i>
+                        </div>
+                        <button class="btn-text-icon" id="delete-all-btn"><i class="fa-solid fa-rotate-right"></i> Reset</button>
+                    </div>
+
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>WEBSITE URL</th>
+                                    <th>DOMAIN</th>
+                                    <th>SEO SCORE</th>
+                                    <th>STATUS</th>
+                                    <th>ISSUES</th>
+                                    <th>DATE</th>
+                                    <th>ACTION</th>
+                                </tr>
+                            </thead>
+                            <tbody id="records-table-body">
+                                <!-- Populated dynamically -->
+                            </tbody>
+                        </table>
+                        <div id="table-loading" class="loading-state">
+                            <i class="fa-solid fa-circle-notch fa-spin"></i> Loading...
+                        </div>
+                    </div>
+
+                    <div class="table-footer">
+                        <div class="showing-text">Showing <span id="showing-count">1-10</span> of <span id="total-count">0</span> results</div>
+                        <div class="pagination" id="pagination-controls">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+                </div>
+
+                <footer class="app-footer">
+                    <div class="footer-left">
+                        <strong>AETHERSCRAPE</strong> &bull; &copy; 2024 AetherScrape. Technological Clairvoyance.
+                    </div>
+                    <div class="footer-right">
+                        <a href="#">Privacy Policy</a>
+                        <a href="#">Terms of Service</a>
+                        <a href="#">API Documentation</a>
+                        <a href="#">Support</a>
+                    </div>
+                </footer>
             </div>
         </main>
     </div>
 
-    <!-- Confirm Delete Modal -->
-    <div class="modal-overlay hidden" id="confirm-modal">
-        <div class="modal glass modal-small">
+    <!-- Deep Dive Modal (Hidden by default) -->
+    <div class="modal-overlay hidden" id="details-modal">
+        <div class="modal">
             <div class="modal-header">
-                <h2>Confirm Deletion</h2>
+                <h3>Report Details</h3>
+                <button class="icon-btn-small" id="modal-close"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div class="modal-body">
-                <p>Are you sure you want to delete this record? This action cannot be undone.</p>
-                <div class="modal-actions">
-                    <button class="btn btn-secondary" id="cancel-delete">Cancel</button>
-                    <button class="btn btn-danger" id="confirm-delete">Delete</button>
+                <div id="modal-loading" class="loading-state">
+                    <i class="fa-solid fa-circle-notch fa-spin"></i> Loading...
+                </div>
+                <div id="modal-content" class="hidden">
+                    <!-- Dynamic details here -->
                 </div>
             </div>
         </div>
     </div>
 
-    <script src="/static/js/script.js"></script>
+    {% csrf_token %}
+    <script>const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;</script>
+    <script src="{% static 'js/script.js' %}"></script>
 </body>
 </html>
